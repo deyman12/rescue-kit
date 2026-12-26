@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <meta name="description" content="Five free, offline, open source tools for recovering your own wallet, checking a wallet file, auditing a Coldcard seed, inspecting a transaction before signing, and testing a brainwallet passphrase." />
+    <title>Rescue Kit</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@1,500;1,600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --panel: #f4f4f5;
+        --panel-2: #e4e4e7;
+        --ink: #09090b;
+        --muted: #52525b;
+        --faint: #71717a;
+        --line: #d4d4d8;
+        --line-strong: #a1a1aa;
+        --cyan: #0e7490;
+        --cyan-bright: #06b6d4;
+        --cyan-soft: #ecfeff;
+        --code-bg: #09090b;
+        --code-ink: #fafafa;
+        --code-line: #27272a;
+        --black-panel: #09090b;
+        --black-panel-ink: #fafafa;
+        --black-panel-muted: #a1a1aa;
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #050505;
+          --panel: #101012;
+          --panel-2: #18181b;
+          --ink: #fafafa;
+          --muted: #a1a1aa;
+          --faint: #8b8b93;
+          --line: #26262a;
+          --line-strong: #3f3f46;
+          --cyan: #22d3ee;
+          --cyan-bright: #22d3ee;
+          --cyan-soft: #082f36;
+          --code-bg: #000000;
+          --code-ink: #fafafa;
+          --code-line: #26262a;
+          --black-panel: #101012;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 16.5px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      ::selection { background: var(--cyan-bright); color: #000; }
+      a { color: var(--cyan); }
+      a:focus-visible, button:focus-visible {
+        outline: 2px solid var(--cyan-bright);
+        outline-offset: 3px;
+        border-radius: 4px;
+      }
+
+      .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+
+      /* ---------- Intro ---------- */
+      header.intro { padding: 52px 0 8px; }
+      .mark {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .mark .dot {
+        width: 9px; height: 9px;
+        background: var(--cyan-bright);
+        flex: none;
+      }
+      h1 {
+        font-size: clamp(40px, 7vw, 64px);
+        line-height: 1.04;
+        letter-spacing: -0.02em;
+        font-weight: 700;
+        margin: 18px 0 16px;
+      }
+      h1 .cyan { color: var(--cyan); }
+      .lede {
+        font-size: clamp(17px, 2.4vw, 20px);
+        line-height: 1.55;
+        color: var(--muted);
+        max-width: 38em;
+        margin: 0;
+      }
+      .lede strong { color: var(--ink); font-weight: 600; }
+
+      /* ---------- One-click panel ---------- */
+      .gui {
+        margin: 36px 0 0;
+        background: var(--black-panel);
+        color: var(--black-panel-ink);
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius);
+        padding: 28px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 20px 32px;
+        align-items: center;
+      }
+      .gui h2 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+      }
+      .gui h2 .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 19px; }
+      .gui p { margin: 0; color: var(--black-panel-muted); max-width: 34em; }
+      .gui p strong { color: var(--black-panel-ink); font-weight: 600; }
+      .gui .os {
+        margin-top: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        list-style: none;
+        padding: 0;
+      }
+      .gui .os li {
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: 12.5px;
+        border: 1px solid #3f3f46;
+        border-radius: 999px;
+        padding: 4px 12px;
+        color: #d4d4d8;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        min-height: 52px;
+        padding: 13px 24px;
+        background: var(--cyan-bright);
+        color: #000;
+        font-weight: 700;
+        font-size: 16px;
+        text-decoration: none;
+        border-radius: 10px;
+        white-space: nowrap;
+        transition: background 0.15s ease;
+      }
+      .btn:hover { background: #67e8f9; }
+      .btn svg { flex: none; }
+      .gui .note {
+        grid-column: 1 / -1;
+        max-width: none;
+        font-size: 14px;
+        color: var(--black-panel-muted);
+        border-top: 1px solid #27272a;
+        padding-top: 16px;
+        margin: 0;
+      }
+
+      /* ---------- Problem index ---------- */
+      nav.index { margin: 44px 0 0; }
+      nav.index h2 {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0 0 4px;
+      }
+      nav.index ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        counter-reset: problem;
+      }
+      nav.index li { border-bottom: 1px solid var(--line); }
+      nav.index li:first-child { border-top: 1px solid var(--line); }
+      nav.index a {
+        display: flex;
+        align-items: baseline;
+        gap: 16px;
+        min-height: 52px;
+        padding: 13px 4px;
+        text-decoration: none;
+        color: var(--ink);
+      }
+      nav.index a:hover .q { color: var(--cyan); }
+      nav.index .num {
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--cyan);
+        flex: none;
+        width: 2em;
+      }
+      nav.index .q { font-weight: 500; flex: 1; }
+      nav.index .tool {
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: 13px;
+        color: var(--faint);
+        text-align: right;
+        flex: none;
+      }
+
+      /* ---------- Tool cards ---------- */
+      main { padding-bottom: 8px; }
+      .card {
+        margin-top: 28px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 30px 28px 26px;
+        background: var(--bg);
+        scroll-margin-top: 20px;
+      }
+      .card-head {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        margin-bottom: 18px;
+      }
+      .card-head .num {
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: 13px;
+        font-weight: 600;
+        color: #000;
+        background: var(--cyan-bright);
+        border-radius: 6px;
+        padding: 2px 9px;
+      }
+      .card-head h2 {
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: clamp(19px, 3.4vw, 23px);
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .problem {
+        font-family: "IBM Plex Serif", Georgia, serif;
+        font-style: italic;
+        font-weight: 500;
+        font-size: clamp(22px, 4vw, 29px);
+        line-height: 1.32;
+        letter-spacing: -0.005em;
+        margin: 0 0 16px;
+        max-width: 26em;
+      }
+      .problem .alt { color: var(--muted); }
+      .does { margin: 0; color: var(--muted); max-width: 42em; }
+      .does strong { color: var(--ink); font-weight: 600; }
+      .does code, .fact code {
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: 0.92em;
+        background: var(--panel-2);
+        border-radius: 5px;
+        padding: 1px 6px;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+
+      .install { margin-top: 22px; }
+      .install-label {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--faint);
+        margin: 0 0 8px;
+      }
+      .codebar {
+        display: flex;
+        align-items: stretch;
+        background: var(--code-bg);
+        border: 1px solid var(--code-line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .codebar code {
+        flex: 1;
+        min-width: 0;
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: var(--code-ink);
+        padding: 14px 16px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+      .codebar code .prompt { color: var(--cyan-bright); user-select: none; }
+      .copy {
+        flex: none;
+        align-self: stretch;
+        min-width: 76px;
+        min-height: 44px;
+        padding: 10px 16px;
+        background: transparent;
+        border: 0;
+        border-left: 1px solid var(--code-line);
+        color: #d4d4d8;
+        font-family: "IBM Plex Sans", sans-serif;
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+      .copy:hover { background: #18181b; color: #fff; }
+      .copy.copied { color: var(--cyan-bright); }
+
+      .card-foot {
+        margin-top: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 24px;
+      }
+      .repo {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 44px;
+        padding: 8px 2px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .repo:hover { text-decoration: underline; text-underline-offset: 3px; }
+      .repo svg { flex: none; }
+      .scope {
+        font-size: 14px;
+        color: var(--faint);
+      }
+
+      /* ---------- Footer ---------- */
+      footer { margin: 52px 0 0; padding-bottom: 56px; }
+      .guarantees {
+        border-top: 2px solid var(--ink);
+        padding-top: 26px;
+      }
+      .guarantees h2 { font-size: 20px; margin: 0 0 14px; letter-spacing: -0.01em; }
+      .guarantees ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 36px;
+      }
+      .guarantees li {
+        display: flex;
+        gap: 11px;
+        align-items: baseline;
+        color: var(--muted);
+      }
+      .guarantees li::before {
+        content: "";
+        width: 7px; height: 7px;
+        background: var(--cyan-bright);
+        flex: none;
+        transform: translateY(-2px);
+      }
+      .guarantees li strong { color: var(--ink); font-weight: 600; }
+      .warning {
+        margin-top: 30px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius);
+        padding: 22px 24px;
+        background: var(--panel);
+      }
+      .warning p { margin: 0; font-size: 17px; line-height: 1.55; }
+      .warning strong { font-weight: 700; }
+      .colophon {
+        margin-top: 28px;
+        font-size: 14px;
+        color: var(--faint);
+      }
+      .colophon a { color: var(--muted); }
+
+      .sr-only {
+        position: absolute;
+        width: 1px; height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      @media (max-width: 640px) {
+        header.intro { padding-top: 36px; }
+        .gui { grid-template-columns: 1fr; padding: 24px 20px; }
+        .gui .btn { width: 100%; }
+        nav.index .tool { display: none; }
+        .card { padding: 24px 18px 20px; }
+        .guarantees ul { grid-template-columns: 1fr; }
+        .codebar code { font-size: 12.5px; padding: 13px 13px; }
+        .copy { min-width: 68px; padding: 10px 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="intro">
+        <p class="mark"><span class="dot" aria-hidden="true"></span>Five tools. Five bad days.</p>
+        <h1>Rescue <span class="cyan">Kit</span></h1>
+        <p class="lede">
+          Five small tools for the moments that matter with a Bitcoin wallet: a seed phrase with a word missing, a file you cannot trust, a seed that may have been made with broken randomness, a transaction you are about to sign, a passphrase someone else might guess.
+          Each one runs <strong>offline, on your own machine, on your own wallet only.</strong>
+        </p>
+
+        <section class="gui" aria-labelledby="gui-title">
+          <div>
+            <h2 id="gui-title">Start here: <span class="mono">crypto-tools-gui</span> v1.1.3</h2>
+            <p>
+              One download with <strong>all five tools below, plus 57 more</strong>, as ready executables.
+              No install commands, no Python setup. Pick the file for your system and run it.
+            </p>
+            <ul class="os">
+              <li>Linux</li>
+              <li>Windows</li>
+              <li>macOS</li>
+            </ul>
+          </div>
+          <a class="btn" href="https://github.com/deyman12/crypto-tools-gui/releases/tag/v1.1.3">
+            Download v1.1.3
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m6 11 6 6 6-6"/><path d="M4 21h16"/></svg>
+          </a>
+          <p class="note">Prefer the command line? Each tool below also installs on its own with one command.</p>
+        </section>
+
+        <nav class="index" aria-labelledby="index-title">
+          <h2 id="index-title">Find your problem</h2>
+          <ol>
+            <li><a href="#seed-rescue"><span class="num">01</span><span class="q">I lost a word from my seed phrase.</span><span class="tool">seed-rescue</span></a></li>
+            <li><a href="#wallet-dat-auditor"><span class="num">02</span><span class="q">Someone sent me a wallet.dat file. Is it real?</span><span class="tool">wallet-dat-auditor</span></a></li>
+            <li><a href="#coldcard-entropy-auditor"><span class="num">03</span><span class="q">Was my Coldcard seed made with the broken random number generator?</span><span class="tool">coldcard-entropy-auditor</span></a></li>
+            <li><a href="#psbt-inspector"><span class="num">04</span><span class="q">I am about to sign a transaction. What am I actually signing?</span><span class="tool">psbt-inspector</span></a></li>
+            <li><a href="#brainwallet-auditor"><span class="num">05</span><span class="q">Can someone guess my brainwallet passphrase?</span><span class="tool">brainwallet-auditor</span></a></li>
+          </ol>
+        </nav>
+      </header>
+
+      <main>
+        <!-- 1 -->
+        <article class="card" id="seed-rescue">
+          <div class="card-head">
+            <span class="num">01</span>
+            <h2>seed-rescue</h2>
+          </div>
+          <p class="problem">&ldquo;I lost a word from my seed phrase.&rdquo; <span class="alt">Or: &ldquo;I mistyped a word and my wallet will not open.&rdquo;</span></p>
+          <p class="does">
+            Recovers <strong>your own BIP39 wallet</strong> when one or two words are missing, a passphrase is forgotten, or a word was mistyped.
+            It checks each candidate against an address you already know, so you can tell the right recovery from a wrong one.
+          </p>
+          <div class="install">
+            <p class="install-label" id="label-seed-rescue">Install</p>
+            <div class="codebar">
+              <code id="cmd-seed-rescue" aria-labelledby="label-seed-rescue"><span class="prompt">$ </span>pip install git+https://github.com/deyman12/seed-rescue</code>
+              <button class="copy" type="button" data-copy="cmd-seed-rescue" data-command="pip install git+https://github.com/deyman12/seed-rescue">Copy</button>
+            </div>
+          </div>
+          <div class="card-foot">
+            <a class="repo" href="https://github.com/deyman12/seed-rescue">
+              Repository and guide
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+            </a>
+            <span class="scope">Your own seed. Your own address.</span>
+          </div>
+        </article>
+
+        <!-- 2 -->
+        <article class="card" id="wallet-dat-auditor">
+          <div class="card-head">
+            <span class="num">02</span>
+            <h2>wallet-dat-auditor</h2>
+          </div>
+          <p class="problem">&ldquo;Someone sent me a wallet.dat file. Is it real, or a fake planted to steal from me?&rdquo;</p>
+          <p class="does">
+            Scans <strong>your own wallet.dat file</strong> for <code>xingfeng</code>, the known marker found in mass-produced fake wallet files, and checks the file for Berkeley DB sanity.
+            If the marker is there, the file is fake. Do not put money into it.
+          </p>
+          <div class="install">
+            <p class="install-label" id="label-wallet-dat-auditor">Install</p>
+            <div class="codebar">
+              <code id="cmd-wallet-dat-auditor" aria-labelledby="label-wallet-dat-auditor"><span class="prompt">$ </span>pip install git+https://github.com/deyman12/wallet-dat-auditor.git</code>
+              <button class="copy" type="button" data-copy="cmd-wallet-dat-auditor" data-command="pip install git+https://github.com/deyman12/wallet-dat-auditor.git">Copy</button>
+            </div>
+          </div>
+          <div class="card-foot">
+            <a class="repo" href="https://github.com/deyman12/wallet-dat-auditor">
+              Repository and guide
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+            </a>
+            <span class="scope">Your own file. Read before you trust.</span>
+          </div>
+        </article>
+
+        <!-- 3 -->
+        <article class="card" id="coldcard-entropy-auditor">
+          <div class="card-head">
+            <span class="num">03</span>
+            <h2>coldcard-entropy-auditor</h2>
+          </div>
+          <p class="problem">&ldquo;I made my Coldcard seed between March 2021 and July 2026. Was it generated with the broken random number generator?&rdquo;</p>
+          <p class="does">
+            Audits <strong>your own seed</strong> against the vulnerable firmware entropy model, in which a Yasmarang software PRNG was used instead of the hardware RNG.
+            About <strong>1,778 BTC</strong> was stolen through this flaw. If your seed matches the model, move your funds to a new seed.
+          </p>
+          <div class="install">
+            <p class="install-label" id="label-coldcard-entropy-auditor">Install</p>
+            <div class="codebar">
+              <code id="cmd-coldcard-entropy-auditor" aria-labelledby="label-coldcard-entropy-auditor"><span class="prompt">$ </span>pip install git+https://github.com/deyman12/coldcard-entropy-auditor.git</code>
+              <button class="copy" type="button" data-copy="cmd-coldcard-entropy-auditor" data-command="pip install git+https://github.com/deyman12/coldcard-entropy-auditor.git">Copy</button>
+            </div>
+          </div>
+          <div class="card-foot">
+            <a class="repo" href="https://github.com/deyman12/coldcard-entropy-auditor">
+              Repository and guide
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+            </a>
+            <span class="scope">Your own seed. Checked on your machine.</span>
+          </div>
+        </article>
+
+        <!-- 4 -->
+        <article class="card" id="psbt-inspector">
+          <div class="card-head">
+            <span class="num">04</span>
+            <h2>psbt-inspector</h2>
+          </div>
+          <p class="problem">&ldquo;I am about to sign a transaction. What am I actually signing?&rdquo;</p>
+          <p class="does">
+            Parses a BIP174 PSBT <strong>offline</strong> and shows the inputs, amounts, script types, partial signatures, outputs, and the fee, before you sign anything.
+            It is read-only. It never signs, and it never moves funds.
+          </p>
+          <div class="install">
+            <p class="install-label" id="label-psbt-inspector">Install</p>
+            <div class="codebar">
+              <code id="cmd-psbt-inspector" aria-labelledby="label-psbt-inspector"><span class="prompt">$ </span>pip install git+https://github.com/deyman12/psbt-inspector.git</code>
+              <button class="copy" type="button" data-copy="cmd-psbt-inspector" data-command="pip install git+https://github.com/deyman12/psbt-inspector.git">Copy</button>
+            </div>
+          </div>
+          <div class="card-foot">
+            <a class="repo" href="https://github.com/deyman12/psbt-inspector">
+              Repository and guide
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+            </a>
+            <span class="scope">Read-only. It never signs.</span>
+          </div>
+        </article>
+
+        <!-- 5 -->
+        <article class="card" id="brainwallet-auditor">
+          <div class="card-head">
+            <span class="num">05</span>
+            <h2>brainwallet-auditor</h2>
+          </div>
+          <p class="problem">&ldquo;Is my brainwallet passphrase weak enough that someone else can guess it and drain it?&rdquo;</p>
+          <p class="does">
+            Shows what <strong>your own passphrase</strong> derives and how grindable it is.
+            A brainwallet key is just the SHA256 hash of the passphrase: no salt, no key stretching.
+            Attackers have drained brainwallets this way since 2015.
+          </p>
+          <div class="install">
+            <p class="install-label" id="label-brainwallet-auditor">Install</p>
+            <div class="codebar">
+              <code id="cmd-brainwallet-auditor" aria-labelledby="label-brainwallet-auditor"><span class="prompt">$ </span>pip install git+https://github.com/deyman12/brainwallet-auditor.git</code>
+              <button class="copy" type="button" data-copy="cmd-brainwallet-auditor" data-command="pip install git+https://github.com/deyman12/brainwallet-auditor.git">Copy</button>
+            </div>
+          </div>
+          <div class="card-foot">
+            <a class="repo" href="https://github.com/deyman12/brainwallet-auditor">
+              Repository and guide
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+            </a>
+            <span class="scope">Your own passphrase. Tested offline.</span>
+          </div>
+        </article>
+      </main>
+
+      <footer>
+        <section class="guarantees" aria-labelledby="guarantees-title">
+          <h2 id="guarantees-title">What all five have in common</h2>
+          <ul>
+            <li><span><strong>Free and open source</strong>, under the MIT license.</span></li>
+            <li><span><strong>Offline.</strong> No network access, ever.</span></li>
+            <li><span><strong>Standard library only.</strong> Nothing extra to install or trust.</span></li>
+            <li><span><strong>No telemetry.</strong> Nothing is reported back.</span></li>
+            <li><span><strong>Your wallet only.</strong> Your own seed, your own files, your own passphrase.</span></li>
+            <li><span><strong>Read the code first</strong> if you want to. Every repository is public.</span></li>
+          </ul>
+        </section>
+
+        <div class="warning">
+          <p>
+            <strong>One rule above all:</strong> never paste a seed phrase into a website, a chat, or a recovery service.
+            Anyone who asks for it is trying to take your money. These tools exist so you never have to.
+          </p>
+        </div>
+
+        <p class="colophon">
+          All five tools are also in
+          <a href="https://github.com/deyman12/crypto-tools-gui/releases/tag/v1.1.3">crypto-tools-gui v1.1.3</a>,
+          with 57 more, for Linux, Windows, and macOS.
+        </p>
+      </footer>
+    </div>
+
+    <p class="sr-only" role="status" aria-live="polite" id="copy-status"></p>
+
+    <script>
+      (function () {
+        var status = document.getElementById('copy-status');
+        var buttons = document.querySelectorAll('.copy');
+
+        function fallbackCopy(text) {
+          var area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          document.body.removeChild(area);
+          return ok;
+        }
+
+        function showResult(button, ok, command) {
+          var original = 'Copy';
+          button.textContent = ok ? 'Copied' : 'Select it';
+          button.classList.toggle('copied', ok);
+          status.textContent = ok
+            ? 'Copied: ' + command
+            : 'Copy failed. The command is: ' + command;
+          window.setTimeout(function () {
+            button.textContent = original;
+            button.classList.remove('copied');
+          }, 2200);
+        }
+
+        buttons.forEach(function (button) {
+          button.addEventListener('click', function () {
+            var command = button.getAttribute('data-command');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(command).then(
+                function () { showResult(button, true, command); },
+                function () { showResult(button, fallbackCopy(command), command); }
+              );
+            } else {
+              showResult(button, fallbackCopy(command), command);
+            }
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>
